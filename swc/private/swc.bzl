@@ -422,6 +422,8 @@ def _swc_impl(ctx):
     private_toolchain = native_worker != None and platform_utils.host_platform_is_darwin()
     if private_toolchain and ctx.attr.plugins:
         fail("native_worker toolchain does not yet contain plugin-cache actions")
+    if private_toolchain and ctx.attr.output_dir:
+        fail("native_worker toolchain does not yet contain directory-output actions")
     if ctx.attr.experimental_generated_worker_srcs and (
         not private_toolchain or
         ctx.attr.output_dir or
@@ -511,7 +513,7 @@ def _swc_impl(ctx):
         # The dual-mode toolchain requires clone-private staging even on CLI fallback.
         # TODO: investigate removal of no-sandbox and adding of supports-path-mapping once SWC stops resolving
         # symlinks during transpilation, see https://github.com/swc-project/swc/pull/11585
-        execution_requirements = {"requires-darwin-clone-private-staging": "1"} if private_toolchain else {"no-sandbox": "1"}
+        execution_requirements = {"requires-darwin-clone-private-staging": "1", "no-remote": "1"} if private_toolchain else {"no-sandbox": "1"}
 
         output_sources = []
 
@@ -538,6 +540,7 @@ def _swc_impl(ctx):
             not ctx.file.swcrc.is_directory and
             _worker_request_path_ok(ctx.file.swcrc.path) and
             ctx.attr.source_maps in ["true", "false"] and
+            not ctx.attr.source_root and
             not ctx.attr.plugins and
             not ctx.attr.emit_isolated_dts and
             not ctx.attr.args and

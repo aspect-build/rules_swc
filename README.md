@@ -55,8 +55,11 @@ On a clone-capable macOS Bazel with
 `--experimental_darwin_sandbox_clone_private_workers`, eligible individual
 `.ts`/`.tsx` compilations use the worker (one JS output, or a JS/map pair).
 The worker requires a `swcrc`, no plugins, extra CLI arguments, generated-config
-source copies, or declaration outputs. Other sources use the clone-private CLI
-path. For source maps, JS basenames starting with `.` or containing characters
+source copies, source root, or declaration outputs. Ineligible compilations use
+the local clone-private CLI path. A dual-mode toolchain rejects plugin-cache,
+generated-config source-copy, data-source-copy, and directory-output actions
+rather than running them without containment. For source maps, JS basenames
+starting with `.` or containing characters
 outside ASCII letters, digits, `_`, `-`, `.` fall back to the CLI.
 `experimental_generated_worker_srcs = True` additionally allows direct,
 package-local generated `.ts`/`.tsx` output-file labels, not generating rule
@@ -64,11 +67,12 @@ labels or tree artifacts. Unsupported generated inputs **fail analysis** rather
 than falling back. This opt-in does not itself establish containment on stock
 Bazel; do not enable the worker without a trusted clone-private backend.
 
-The six manual `e2e/smoke` tests `test_generated_worker`,
+The eight manual `e2e/smoke` tests `test_generated_worker`,
 `test_unsafe_map_names_cli_actions`, `test_unsafe_map_names_cli_outputs`,
 `test_unsafe_map_names_without_maps_worker`, and
-`test_generated_worker_reject_{hidden,plus}_map_name` exercise parity,
-fallback, map-free worker selection, and fail-closed generated names. They
+`test_generated_worker_reject_{hidden,plus}_map_name`,
+`test_source_root_cli_fallback`, and `test_directory_output_rejected` exercise
+parity, fallback, map-free worker selection, and fail-closed unsupported modes. They
 require a locally pinned dual-mode worker toolchain until a release is available.
 The smoke module's optional `@pinned_worker_fixture//:fixture_toolchain`
 downloads a local fixture via `SWC_WORKER_FIXTURE_PATH` and
