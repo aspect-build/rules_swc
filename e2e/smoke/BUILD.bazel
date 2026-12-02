@@ -1,5 +1,8 @@
 load("@aspect_rules_swc//swc:defs.bzl", "swc")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load(":generated_worker_test.bzl", "check_generated_worker")
+load(":worker_map_name_test.bzl", "worker_directory_output_rejected_test", "worker_map_name_cli_fallback_test", "worker_map_name_generated_rejected_test", "worker_map_name_map_free_test", "worker_source_root_cli_fallback_test")
 
 swc(
     name = "compile",
@@ -9,4 +12,220 @@ swc(
 build_test(
     name = "test",
     targets = [":compile"],
+)
+
+# Name the output files directly: a generating rule label loses the source path.
+write_file(
+    name = "generate_worker_ts",
+    out = "generated_worker/one.ts",
+    content = ["export const answer: number = 42;"],
+    tags = ["manual"],
+)
+
+write_file(
+    name = "generate_worker_tsx",
+    out = "generated_worker/two.tsx",
+    content = ["export const component = <main>generated</main>;"],
+    tags = ["manual"],
+)
+
+_generated_worker_srcs = [
+    "generated_worker/one.ts",
+    "generated_worker/two.tsx",
+]
+
+_generated_worker_config = {"jsc": {"parser": {
+    "syntax": "typescript",
+    "tsx": True,
+}}}
+
+swc(
+    name = "generated_worker",
+    srcs = _generated_worker_srcs,
+    experimental_generated_worker_srcs = True,
+    out_dir = "generated_worker_out",
+    root_dir = "generated_worker",
+    source_maps = True,
+    swcrc = _generated_worker_config,
+    tags = ["manual"],
+)
+
+swc(
+    name = "generated_worker_reference",
+    srcs = _generated_worker_srcs,
+    args = ["--env-name=development"],
+    out_dir = "generated_worker_reference_out",
+    root_dir = "generated_worker",
+    source_maps = True,
+    swcrc = _generated_worker_config,
+    tags = ["manual"],
+)
+
+swc(
+    name = "generated_worker_bad_rule_label",
+    srcs = [":generate_worker_ts"],
+    experimental_generated_worker_srcs = True,
+    out_dir = "generated_worker_bad",
+    source_maps = True,
+    swcrc = _generated_worker_config,
+    tags = ["manual"],
+)
+
+_worker_macos = select({
+    "@platforms//os:macos": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+check_generated_worker(
+    name = "generated_worker_verified",
+    reference_js = [
+        "generated_worker_reference_out/one.js",
+        "generated_worker_reference_out/two.js",
+    ],
+    reference_maps = [
+        "generated_worker_reference_out/one.js.map",
+        "generated_worker_reference_out/two.js.map",
+    ],
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+    worker_js = [
+        "generated_worker_out/one.js",
+        "generated_worker_out/two.js",
+    ],
+    worker_maps = [
+        "generated_worker_out/one.js.map",
+        "generated_worker_out/two.js.map",
+    ],
+)
+
+build_test(
+    name = "test_generated_worker",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+    targets = [":generated_worker_verified"],
+)
+
+swc(
+    name = "unsafe_map_names_cli",
+    srcs = [
+        ".hidden.ts",
+        "plus+name.ts",
+    ],
+    out_dir = "unsafe_map_names_cli",
+    source_maps = True,
+    swcrc = _generated_worker_config,
+    tags = ["manual"],
+)
+
+worker_map_name_cli_fallback_test(
+    name = "test_unsafe_map_names_cli_actions",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+    target_under_test = ":unsafe_map_names_cli",
+)
+
+build_test(
+    name = "test_unsafe_map_names_cli_outputs",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+    targets = [":unsafe_map_names_cli"],
+)
+
+swc(
+    name = "source_root_cli",
+    srcs = ["foo.ts"],
+    out_dir = "source_root_cli",
+    source_maps = True,
+    source_root = "custom-source-root",
+    swcrc = _generated_worker_config,
+    tags = ["manual"],
+)
+
+worker_source_root_cli_fallback_test(
+    name = "test_source_root_cli_fallback",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+    target_under_test = ":source_root_cli",
+)
+
+swc(
+    name = "directory_output_rejected",
+    srcs = ["foo.ts"],
+    output_dir = True,
+    tags = ["manual"],
+)
+
+worker_directory_output_rejected_test(
+    name = "test_directory_output_rejected",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+    target_under_test = ":directory_output_rejected",
+)
+
+swc(
+    name = "unsafe_map_names_no_maps",
+    srcs = [
+        ".hidden.ts",
+        "plus+name.ts",
+    ],
+    out_dir = "unsafe_map_names_no_maps",
+    swcrc = _generated_worker_config,
+    tags = ["manual"],
+)
+
+worker_map_name_map_free_test(
+    name = "test_unsafe_map_names_without_maps_worker",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+    target_under_test = ":unsafe_map_names_no_maps",
+)
+
+write_file(
+    name = "generate_worker_hidden_map_src",
+    out = "generated_worker/.hidden.ts",
+    content = ["export const hidden: number = 1;"],
+    tags = ["manual"],
+)
+
+write_file(
+    name = "generate_worker_plus_map_src",
+    out = "generated_worker/plus+name.ts",
+    content = ["export const plus: number = 2;"],
+    tags = ["manual"],
+)
+
+swc(
+    name = "generated_worker_reject_hidden_map_name",
+    srcs = ["generated_worker/.hidden.ts"],
+    experimental_generated_worker_srcs = True,
+    out_dir = "generated_worker_reject_hidden",
+    root_dir = "generated_worker",
+    source_maps = True,
+    swcrc = _generated_worker_config,
+    tags = ["manual"],
+)
+
+worker_map_name_generated_rejected_test(
+    name = "test_generated_worker_reject_hidden_map_name",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+    target_under_test = ":generated_worker_reject_hidden_map_name",
+)
+
+swc(
+    name = "generated_worker_reject_plus_map_name",
+    srcs = ["generated_worker/plus+name.ts"],
+    experimental_generated_worker_srcs = True,
+    out_dir = "generated_worker_reject_plus",
+    root_dir = "generated_worker",
+    source_maps = True,
+    swcrc = _generated_worker_config,
+    tags = ["manual"],
+)
+
+worker_map_name_generated_rejected_test(
+    name = "test_generated_worker_reject_plus_map_name",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+    target_under_test = ":generated_worker_reject_plus_map_name",
 )
