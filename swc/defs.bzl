@@ -94,6 +94,10 @@ def swc(name, srcs, args = [], data = [], plugins = [], output_dir = False, swcr
         allow_js: If `True` (default), then .js/.mjs/.cjs input files are transpiled. If `False`,
           they are ignored. This can be used to mimic the behavior of tsc when using `ts_project(transpiler)`.
 
+        experimental_generated_worker_srcs: Admit direct package-local generated
+          .ts/.tsx output-file labels on a clone-private native worker toolchain.
+          Unsupported generated inputs fail analysis rather than falling back.
+
         **kwargs: additional keyword arguments passed through to underlying [`swc_compile`](#swc_compile), eg. `visibility`, `tags`
     """
     if not types.is_list(srcs):

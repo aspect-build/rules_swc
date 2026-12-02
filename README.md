@@ -40,6 +40,41 @@ This allows a user to register their own toolchain, for example to build SWC Rus
 By default, we download pre-built binaries from https://github.com/swc-project/swc/releases.
 This means we do not run `npm install` or `yarn`.
 
+### Experimental native SWC worker (macOS)
+
+The root module may opt in with `native_worker_sha256 = {"darwin-arm64":
+"<64-digit SHA-256>"}` on its `swc.toolchain(swc_version = "vX.Y.Z", ...)`
+tag; `swc_register_toolchains` accepts the same argument for WORKSPACE.
+This downloads `swcx-worker-darwin-arm64` (or `swcx-worker-darwin-x64`)
+from that **exact** SWC release. The verified artifact serves both the CLI
+and the native worker. Other platforms and the default toolchain use the
+ordinary CLI. These dual-mode release assets and their trusted hashes must
+be published upstream before the distribution opt-in can be used.
+
+On a clone-capable macOS Bazel with
+`--experimental_darwin_sandbox_clone_private_workers`, eligible individual
+`.ts`/`.tsx` compilations use the worker (one JS output, or a JS/map pair).
+The worker requires a `swcrc`, no plugins, extra CLI arguments, generated-config
+source copies, or declaration outputs. Other sources use the clone-private CLI
+path. For source maps, JS basenames starting with `.` or containing characters
+outside ASCII letters, digits, `_`, `-`, `.` fall back to the CLI.
+`experimental_generated_worker_srcs = True` additionally allows direct,
+package-local generated `.ts`/`.tsx` output-file labels, not generating rule
+labels or tree artifacts. Unsupported generated inputs **fail analysis** rather
+than falling back. This opt-in does not itself establish containment on stock
+Bazel; do not enable the worker without a trusted clone-private backend.
+
+The six manual `e2e/smoke` tests `test_generated_worker`,
+`test_unsafe_map_names_cli_actions`, `test_unsafe_map_names_cli_outputs`,
+`test_unsafe_map_names_without_maps_worker`, and
+`test_generated_worker_reject_{hidden,plus}_map_name` exercise parity,
+fallback, map-free worker selection, and fail-closed generated names. They
+require a locally pinned dual-mode worker toolchain until a release is available.
+The smoke module's optional `@pinned_worker_fixture//:fixture_toolchain`
+downloads a local fixture via `SWC_WORKER_FIXTURE_PATH` and
+`SWC_WORKER_FIXTURE_SHA256` (`--repo_env`), and is selected explicitly with
+`--extra_toolchains`; it is never registered for ordinary builds.
+
 ## Installation
 
 Follow instructions from the release you wish to use:

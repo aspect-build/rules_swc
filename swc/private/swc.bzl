@@ -99,6 +99,10 @@ use `jsc.baseUrl`/`jsc.paths`; when it does, the generated config must anchor
 `jsc.baseUrl` back at the source tree, e.g. `"../../../../../<package path>"`.""",
         default = True,
     ),
+    "experimental_generated_worker_srcs": attr.bool(
+        doc = "Allow direct package-local generated .ts/.tsx output-file labels in clone-private native worker actions.",
+        default = False,
+    ),
 }
 
 _outputs = {
@@ -380,8 +384,56 @@ def _swc_action(ctx, swc_binary, execution_requirements, **kwargs):
         **kwargs
     )
 
+def _worker_request_path_ok(path):
+    return not path.startswith("@") and not path.startswith("-") and "\\" not in path and "\n" not in path and "\r" not in path
+
+def _worker_map_js_basename_ok(basename):
+    # The native inline worker only accepts these JS basenames for map pairs.
+    return not basename.startswith(".") and all([basename[i] in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-" for i in range(len(basename))])
+
+def _generated_worker_source_ok(ctx, target, src):
+    prefix = ctx.bin_dir.path + "/" + (ctx.label.package + "/" if ctx.label.package else "")
+    return (
+        not src.is_source and
+        not src.is_directory and
+        target.label.workspace_name == ctx.label.workspace_name and
+        target.label.package == ctx.label.package and
+        src.path == prefix + target.label.name and
+        _worker_request_path_ok(src.path)
+    )
+
+def _generated_worker_source_file(ctx, src, js_out):
+    # Independently derive the map's source path from the actual bin-root paths.
+    prefix = ctx.bin_dir.path + "/"
+    if not src.path.startswith(prefix) or not js_out.path.startswith(prefix):
+        return None
+    source = src.path[len(prefix):].split("/")
+    output_dir = js_out.path[len(prefix):].split("/")[:-1]
+    common = 0
+    for i in range(min(len(source), len(output_dir))):
+        if source[i] != output_dir[i]:
+            break
+        common += 1
+    return "../" * (len(output_dir) - common) + "/".join(source[common:])
+
 def _swc_impl(ctx):
     swc_toolchain = ctx.toolchains["@aspect_rules_swc//swc:toolchain_type"]
+    native_worker = swc_toolchain.swcinfo.native_worker
+    private_toolchain = native_worker != None and platform_utils.host_platform_is_darwin()
+    if private_toolchain and ctx.attr.plugins:
+        fail("native_worker toolchain does not yet contain plugin-cache actions")
+    if ctx.attr.experimental_generated_worker_srcs and (
+        not private_toolchain or
+        ctx.attr.output_dir or
+        ctx.attr.plugins or
+        ctx.attr.args or
+        ctx.attr.emit_isolated_dts or
+        ctx.attr.source_root or
+        ctx.attr.source_maps not in ["true", "false"] or
+        ctx.file.swcrc == None or
+        (ctx.attr.copy_srcs_to_bin and not ctx.file.swcrc.is_source)
+    ):
+        fail("experimental_generated_worker_srcs requires per-file clone-private native worker actions without plugins, args, dts, source_root, source copies or inline/both maps, and with a swcrc")
 
     inputs = swc_toolchain.swcinfo.tool_files[:]
 
@@ -456,15 +508,10 @@ def _swc_impl(ctx):
             execution_requirements = {"supports-path-mapping": "1"},
         )
     else:
-        # Disable sandboxing for the SWC action by default since there is normally only
-        # the source and config files as inputs and not complex dependency tree.
-        #
-        # This may be required for SWC issues with symlinks in the sandbox.
+        # The dual-mode toolchain requires clone-private staging even on CLI fallback.
         # TODO: investigate removal of no-sandbox and adding of supports-path-mapping once SWC stops resolving
         # symlinks during transpilation, see https://github.com/swc-project/swc/pull/11585
-        execution_requirements = {
-            "no-sandbox": "1",
-        }
+        execution_requirements = {"requires-darwin-clone-private-staging": "1"} if private_toolchain else {"no-sandbox": "1"}
 
         output_sources = []
 
@@ -482,6 +529,20 @@ def _swc_impl(ctx):
         # Keep srcs in the same tree as a generated swcrc so its `jsc.baseUrl`/
         # `jsc.paths` cover them, see the copy_srcs_to_bin docs.
         copy_srcs_to_bin = ctx.attr.copy_srcs_to_bin and ctx.attr.swcrc and not ctx.file.swcrc.is_source
+        if private_toolchain and copy_srcs_to_bin:
+            fail("native_worker toolchain cannot contain generated-config source copies")
+
+        worker_compatible = (
+            private_toolchain and
+            ctx.file.swcrc != None and
+            not ctx.file.swcrc.is_directory and
+            _worker_request_path_ok(ctx.file.swcrc.path) and
+            ctx.attr.source_maps in ["true", "false"] and
+            not ctx.attr.plugins and
+            not ctx.attr.emit_isolated_dts and
+            not ctx.attr.args and
+            not copy_srcs_to_bin
+        )
 
         source_file_dirname_cache = {}
 
@@ -494,7 +555,15 @@ def _swc_impl(ctx):
         typescript_config_args = None if ctx.attr.swcrc or user_config_json else _config_args(ctx, plugin_cache, plugins, ctx.attr.emit_isolated_dts, typescript_parser = True)
 
         for src in ctx.files.srcs:
+            if ctx.attr.experimental_generated_worker_srcs and not src.is_source:
+                if len(ctx.attr.srcs) != len(ctx.files.srcs) or not any([_generated_worker_source_ok(ctx, target, src) for target in ctx.attr.srcs]):
+                    fail("experimental_generated_worker_srcs requires direct package-local generated file labels in this bin root: %s" % src.path)
             src_path = _relative_to_package(src, ctx, dir_cache)
+            if ctx.attr.experimental_generated_worker_srcs and not src.is_source:
+                if not src_path.endswith((".ts", ".tsx")) or _is_typings_src(src_path):
+                    fail("experimental_generated_worker_srcs accepts only compilable .ts/.tsx files: %s" % src.path)
+                if ctx.attr.root_dir and ctx.attr.root_dir != "." and not src_path.startswith(ctx.attr.root_dir + "/"):
+                    fail("experimental_generated_worker_srcs source is outside root_dir: %s" % src.path)
 
             # This source file is a typings file and not transpiled
             if _is_typings_src(src_path):
@@ -504,6 +573,8 @@ def _swc_impl(ctx):
                 continue
 
             if _is_data_src(src_path):
+                if private_toolchain:
+                    fail("native_worker toolchain cannot contain data-source copies")
                 # Copy data to the output directory for behavior similar to tsc
                 out_path = _to_out_path(src_path, ctx.attr.out_dir, ctx.attr.root_dir)
                 out_file = ctx.actions.declare_file(out_path)
@@ -543,6 +614,54 @@ def _swc_impl(ctx):
             src_args.add(src_input)
 
             output_sources.extend(outputs)
+
+            generated_worker_src = ctx.attr.experimental_generated_worker_srcs and not src.is_source
+            use_worker = (
+                worker_compatible and
+                (src.is_source or generated_worker_src) and
+                not src.is_directory and
+                src_path.endswith((".ts", ".tsx")) and
+                not _is_typings_src(src_path) and
+                js_out.path.endswith(".js") and
+                len(outputs) == (2 if ctx.attr.source_maps == "true" else 1) and
+                (ctx.attr.source_maps == "false" or outputs[1].path == js_out.path + ".map") and
+                (ctx.attr.source_maps == "false" or _worker_map_js_basename_ok(js_out.basename)) and
+                _worker_request_path_ok(src.path) and
+                _worker_request_path_ok(js_out.path) and
+                (not generated_worker_src or ctx.attr.source_maps == "false" or
+                 _calculate_source_file(ctx, src_path, source_file_dirname_cache) == _generated_worker_source_file(ctx, src, js_out))
+            )
+            if generated_worker_src and not use_worker:
+                fail("experimental_generated_worker_srcs cannot safely compile %s with the native worker" % src.path)
+            if use_worker:
+                request = ctx.actions.args()
+                request.add_all([
+                    "compile",
+                    "--config-file=" + ctx.file.swcrc.path,
+                    "--source-maps=" + ctx.attr.source_maps,
+                ] + (["--source-file-name=" + _calculate_source_file(ctx, src_path, source_file_dirname_cache)] if ctx.attr.source_maps == "true" else []) + [
+                    "--out-file=" + js_out.path,
+                    src.path,
+                ])
+                request.set_param_file_format("multiline")
+                request.use_param_file("@%s", use_always = True)
+                ctx.actions.run(
+                    executable = native_worker,
+                    tools = [native_worker],
+                    inputs = [src, ctx.file.swcrc],
+                    outputs = outputs,
+                    arguments = ["--clone-private-inline", request],
+                    mnemonic = "SWCCompile",
+                    progress_message = "Compiling %{label} [swc %{input}]",
+                    env = {"BAZEL_BINDIR": "."},
+                    execution_requirements = {
+                        "supports-darwin-clone-private-worker-bootstrap": "1",
+                        "requires-worker-protocol": "proto",
+                        "supports-workers": "1",
+                        "no-remote": "1",
+                    } | ({"supports-darwin-clone-private-swc-pair": "1"} if ctx.attr.source_maps == "true" else {}),
+                )
+                continue
 
             src_config_args = typescript_config_args if typescript_config_args != None and src_path.endswith((".mts", ".cts")) else config_args
 

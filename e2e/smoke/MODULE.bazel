@@ -5,6 +5,7 @@ local_path_override(
 )
 
 bazel_dep(name = "bazel_skylib", version = "1.5.0", dev_dependency = True)
+bazel_dep(name = "platforms", version = "0.0.7", dev_dependency = True)
 
 bazel_dep(name = "aspect_rules_js", version = "2.0.0")
 
@@ -23,6 +24,11 @@ swc.toolchain(
     name = "swc",
     swc_version_from = "@npm//:@swc/core/resolved.json",
 )
+
+# Not registered by default. Use --extra_toolchains only with a pinned local
+# dual-mode binary on a clone-capable macOS Bazel.
+fixture = use_extension("//:pinned_worker_fixture.bzl", "fixture", dev_dependency = True)
+use_repo(fixture, "pinned_worker_fixture")
 
 # For bazel 9 compat
 bazel_dep(name = "rules_nodejs", version = "6.5.0", dev_dependency = True)  # TODO: repo_name=None

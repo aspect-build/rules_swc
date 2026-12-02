@@ -10,6 +10,7 @@ swc_toolchain = tag_class(attrs = {
     "swc_version_from": attr.label(doc = "Location of package.json which may have a version for @swc/core."),
     "platforms": attr.string_list(doc = "List of platforms to register toolchains for. Defaults to all platforms if not provided.", default = PLATFORMS.keys()),
     "integrity_hashes": attr.string_dict(doc = "A mapping from platform to integrity hash."),
+    "native_worker_sha256": attr.string_dict(doc = "Opt-in SHA-256 hashes for dual-mode macOS SWC release assets."),
 })
 
 default_repository = "swc"
@@ -24,6 +25,8 @@ def _toolchain_extension(module_ctx):
         for toolchain in mod.tags.toolchain:
             if toolchain.name != default_repository and not mod.is_root:
                 fail("Only the root module may provide a name for the {} toolchain.".format(toolchain.name))
+            if toolchain.native_worker_sha256 and not mod.is_root:
+                fail("Only the root module may opt into native_worker_sha256")
 
             if (toolchain.swc_version and toolchain.swc_version_from) or (not toolchain.swc_version and not toolchain.swc_version_from):
                 fail("Exactly one of 'swc_version' or 'swc_version_from' must be set.")
@@ -67,6 +70,7 @@ def _toolchain_extension(module_ctx):
                     swc_version = swc_version,
                     platforms = toolchain.platforms,
                     integrity_hashes = integrity_hashes,
+                    native_worker_sha256 = toolchain.native_worker_sha256,
                 )
 
     for name, registration in registrations.items():
@@ -75,6 +79,7 @@ def _toolchain_extension(module_ctx):
             swc_version = registration.swc_version,
             platforms = registration.platforms,
             integrity_hashes = registration.integrity_hashes,
+            native_worker_sha256 = registration.native_worker_sha256,
             register = False,
         )
 
