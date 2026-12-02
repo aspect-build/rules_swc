@@ -575,6 +575,7 @@ def _swc_impl(ctx):
             if _is_data_src(src_path):
                 if private_toolchain:
                     fail("native_worker toolchain cannot contain data-source copies")
+
                 # Copy data to the output directory for behavior similar to tsc
                 out_path = _to_out_path(src_path, ctx.attr.out_dir, ctx.attr.root_dir)
                 out_file = ctx.actions.declare_file(out_path)

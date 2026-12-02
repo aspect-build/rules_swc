@@ -29,38 +29,45 @@ write_file(
     tags = ["manual"],
 )
 
-_generated_worker_srcs = ["generated_worker/one.ts", "generated_worker/two.tsx"]
-_generated_worker_config = {"jsc": {"parser": {"syntax": "typescript", "tsx": True}}}
+_generated_worker_srcs = [
+    "generated_worker/one.ts",
+    "generated_worker/two.tsx",
+]
+
+_generated_worker_config = {"jsc": {"parser": {
+    "syntax": "typescript",
+    "tsx": True,
+}}}
 
 swc(
     name = "generated_worker",
     srcs = _generated_worker_srcs,
-    swcrc = _generated_worker_config,
-    source_maps = True,
-    root_dir = "generated_worker",
-    out_dir = "generated_worker_out",
     experimental_generated_worker_srcs = True,
+    out_dir = "generated_worker_out",
+    root_dir = "generated_worker",
+    source_maps = True,
+    swcrc = _generated_worker_config,
     tags = ["manual"],
 )
 
 swc(
     name = "generated_worker_reference",
     srcs = _generated_worker_srcs,
-    swcrc = _generated_worker_config,
-    source_maps = True,
-    root_dir = "generated_worker",
-    out_dir = "generated_worker_reference_out",
     args = ["--env-name=development"],
+    out_dir = "generated_worker_reference_out",
+    root_dir = "generated_worker",
+    source_maps = True,
+    swcrc = _generated_worker_config,
     tags = ["manual"],
 )
 
 swc(
     name = "generated_worker_bad_rule_label",
     srcs = [":generate_worker_ts"],
-    swcrc = _generated_worker_config,
-    source_maps = True,
-    out_dir = "generated_worker_bad",
     experimental_generated_worker_srcs = True,
+    out_dir = "generated_worker_bad",
+    source_maps = True,
+    swcrc = _generated_worker_config,
     tags = ["manual"],
 )
 
@@ -71,57 +78,75 @@ _worker_macos = select({
 
 check_generated_worker(
     name = "generated_worker_verified",
-    worker_js = ["generated_worker_out/one.js", "generated_worker_out/two.js"],
-    worker_maps = ["generated_worker_out/one.js.map", "generated_worker_out/two.js.map"],
-    reference_js = ["generated_worker_reference_out/one.js", "generated_worker_reference_out/two.js"],
-    reference_maps = ["generated_worker_reference_out/one.js.map", "generated_worker_reference_out/two.js.map"],
+    reference_js = [
+        "generated_worker_reference_out/one.js",
+        "generated_worker_reference_out/two.js",
+    ],
+    reference_maps = [
+        "generated_worker_reference_out/one.js.map",
+        "generated_worker_reference_out/two.js.map",
+    ],
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    worker_js = [
+        "generated_worker_out/one.js",
+        "generated_worker_out/two.js",
+    ],
+    worker_maps = [
+        "generated_worker_out/one.js.map",
+        "generated_worker_out/two.js.map",
+    ],
 )
 
 build_test(
     name = "test_generated_worker",
-    targets = [":generated_worker_verified"],
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    targets = [":generated_worker_verified"],
 )
 
 swc(
     name = "unsafe_map_names_cli",
-    srcs = [".hidden.ts", "plus+name.ts"],
-    swcrc = _generated_worker_config,
-    source_maps = True,
+    srcs = [
+        ".hidden.ts",
+        "plus+name.ts",
+    ],
     out_dir = "unsafe_map_names_cli",
+    source_maps = True,
+    swcrc = _generated_worker_config,
     tags = ["manual"],
 )
 
 worker_map_name_cli_fallback_test(
     name = "test_unsafe_map_names_cli_actions",
-    target_under_test = ":unsafe_map_names_cli",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    target_under_test = ":unsafe_map_names_cli",
 )
 
 build_test(
     name = "test_unsafe_map_names_cli_outputs",
-    targets = [":unsafe_map_names_cli"],
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    targets = [":unsafe_map_names_cli"],
 )
 
 swc(
     name = "unsafe_map_names_no_maps",
-    srcs = [".hidden.ts", "plus+name.ts"],
-    swcrc = _generated_worker_config,
+    srcs = [
+        ".hidden.ts",
+        "plus+name.ts",
+    ],
     out_dir = "unsafe_map_names_no_maps",
+    swcrc = _generated_worker_config,
     tags = ["manual"],
 )
 
 worker_map_name_map_free_test(
     name = "test_unsafe_map_names_without_maps_worker",
-    target_under_test = ":unsafe_map_names_no_maps",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    target_under_test = ":unsafe_map_names_no_maps",
 )
 
 write_file(
@@ -141,35 +166,35 @@ write_file(
 swc(
     name = "generated_worker_reject_hidden_map_name",
     srcs = ["generated_worker/.hidden.ts"],
-    swcrc = _generated_worker_config,
-    source_maps = True,
-    root_dir = "generated_worker",
-    out_dir = "generated_worker_reject_hidden",
     experimental_generated_worker_srcs = True,
+    out_dir = "generated_worker_reject_hidden",
+    root_dir = "generated_worker",
+    source_maps = True,
+    swcrc = _generated_worker_config,
     tags = ["manual"],
 )
 
 worker_map_name_generated_rejected_test(
     name = "test_generated_worker_reject_hidden_map_name",
-    target_under_test = ":generated_worker_reject_hidden_map_name",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    target_under_test = ":generated_worker_reject_hidden_map_name",
 )
 
 swc(
     name = "generated_worker_reject_plus_map_name",
     srcs = ["generated_worker/plus+name.ts"],
-    swcrc = _generated_worker_config,
-    source_maps = True,
-    root_dir = "generated_worker",
-    out_dir = "generated_worker_reject_plus",
     experimental_generated_worker_srcs = True,
+    out_dir = "generated_worker_reject_plus",
+    root_dir = "generated_worker",
+    source_maps = True,
+    swcrc = _generated_worker_config,
     tags = ["manual"],
 )
 
 worker_map_name_generated_rejected_test(
     name = "test_generated_worker_reject_plus_map_name",
-    target_under_test = ":generated_worker_reject_plus_map_name",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    target_under_test = ":generated_worker_reject_plus_map_name",
 )
