@@ -155,7 +155,7 @@ function compile(message) {
     addonSourceFileName = sourceFileName === "../" + relative ?
       "../.././" + relative : sourceFileName;
   }
-  const manifest = JSON.parse(fs.readFileSync(mapMode ? mapInputPath(pinnedManifest) : inputPath(pinnedManifest), "utf8"));
+  const manifest = JSON.parse(fs.readFileSync(mapInputPath(pinnedManifest), "utf8"));
   if (manifest.cohort !== cohort) throw new Error("invalid worker header");
   const tree = manifest.npm_tree;
   if (typeof tree !== "string" || !tree.startsWith("bazel-out/") ||
@@ -173,18 +173,18 @@ function compile(message) {
   // as dependencies, not resolved, bundled, or executed.
   const imports = message.args.slice(mapMode ? 4 : 1).map((arg) => arg.slice(9));
   if (mapMode && new Set(imports).size !== imports.length) throw new Error("duplicate SWC addon map import");
-  for (const imported of imports) fs.readFileSync(mapMode ? mapInputPath(imported) : inputPath(imported));
-  const config = JSON.parse(fs.readFileSync(mapMode ? mapInputPath(manifest.config) : inputPath(manifest.config), "utf8"));
-  if (config.jsc?.baseUrl || config.jsc?.paths || config.jsc?.experimental?.plugins) {
-    throw new Error("SWC worker does not support path resolution or plugins");
-  }
-  if (mapMode && (!config || typeof config !== "object" || Array.isArray(config) ||
+  for (const imported of imports) fs.readFileSync(mapInputPath(imported));
+  const config = JSON.parse(fs.readFileSync(mapInputPath(manifest.config), "utf8"));
+  if (!config || typeof config !== "object" || Array.isArray(config) ||
       Object.keys(config).some((key) => !["jsc", "module", "minify", "isModule", "comments", "sourceMaps"].includes(key)) ||
-      ("sourceMaps" in config && config.sourceMaps !== true) ||
-      config.jsc?.experimental)) {
-    throw new Error("unsupported SWC addon map config");
+      ("sourceMaps" in config && config.sourceMaps !== mapMode) ||
+      config.jsc?.experimental) {
+    throw new Error("unsupported SWC addon config");
   }
-  const result = swc.transformSync(fs.readFileSync(mapMode ? mapInputPath(src) : inputPath(src), "utf8"), {
+  if (config.jsc?.baseUrl || config.jsc?.paths) {
+    throw new Error("SWC worker does not support path resolution");
+  }
+  const result = swc.transformSync(fs.readFileSync(mapInputPath(src), "utf8"), {
     ...config,
     filename: src,
     swcrc: false,

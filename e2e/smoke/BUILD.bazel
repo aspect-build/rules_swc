@@ -4,6 +4,7 @@ load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load(":addon_collision_test.bzl", "addon_collision_test")
 load(":addon_default_parity.bzl", "addon_default_parity")
+load(":addon_js_parity.bzl", "addon_js_parity")
 load(":addon_map_parity.bzl", "addon_map_parity")
 
 _worker_macos = select({
@@ -97,6 +98,51 @@ build_test(
     tags = ["manual"],
     target_compatible_with = _worker_macos,
     targets = [":addon_default_parity"],
+)
+
+swc(
+    name = "addon_no_map",
+    srcs = [
+        "foo.ts",
+        "second.ts",
+    ],
+    experimental_worker_tool = ":addon_runtime",
+    out_dir = "addon_no_map",
+    swcrc = "addon.swcrc",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+)
+
+swc(
+    name = "addon_no_map_cli",
+    srcs = [
+        "foo.ts",
+        "second.ts",
+    ],
+    out_dir = "addon_no_map_cli",
+    source_maps = "false",
+    swcrc = "addon.swcrc",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+)
+
+addon_js_parity(
+    name = "addon_no_map_parity",
+    addon = ":addon_no_map",
+    expected_js = [
+        "foo.js",
+        "second.js",
+    ],
+    reference = ":addon_no_map_cli",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+)
+
+build_test(
+    name = "addon_no_map_parity_test",
+    tags = ["manual"],
+    target_compatible_with = _worker_macos,
+    targets = [":addon_no_map_parity"],
 )
 
 swc(

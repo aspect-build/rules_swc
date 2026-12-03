@@ -56,11 +56,12 @@ See the example in /examples/simple.
 
 ### Experimental macOS addon worker
 
-On a Bazel build with the clone-private addon-pair grant, `swc` can opt into a
+On a Bazel build with clone-private worker support, `swc` can opt into a
 worker backed by a released `@swc/core` npm package. It stages a declared,
 physical Node/SWC tool closure once per shared `swc_worker_tool` target and
-returns each JS file and adjacent source map inline. No mount, daemon, or host
-configuration is required. Existing `swc` targets are unchanged.
+returns each JS file inline, with its adjacent source map when requested.
+No mount, daemon, or host configuration is required. Existing `swc` targets
+are unchanged.
 
 ```starlark
 load("@aspect_rules_swc//swc:defs.bzl", "swc")
@@ -71,7 +72,7 @@ swc(
     name = "compile",
     srcs = ["src/file.ts"],
     swcrc = ":config.swcrc",
-    source_maps = True,
+    source_maps = "true",
     out_dir = "dist",
     experimental_worker_tool = ":swc_runtime",
 )
@@ -81,13 +82,16 @@ Enable Bazel's `--experimental_darwin_sandbox_clone_private_workers` flag and
 use the worker strategy for `SWCWorkerCompile`. The tool target can be shared
 across opted-in targets, but worker processes are target-specific. This mode
 currently accepts package-local `.ts`/`.tsx` source files, per-file JS/map
-outputs, a regular `.swcrc`, and an optional safe `out_dir`. Unsupported
-configurations fail closed; plugins, declaration emission, arbitrary output
-trees, and automatic import resolution are not supported. It is not a way to
-make unrelated Node actions safe by adding a marker.
+or JS-only outputs (the default), a regular `.swcrc`, and an optional safe
+`out_dir`. Unsupported configurations fail closed; plugins, declaration
+emission, arbitrary output trees, and automatic import resolution are not
+supported. A marker does not make unrelated Node actions safe.
 
 The manual smoke workspace pins released `@swc/core@1.11.16`; its two-source
-named-layout target also exercises same-target worker reuse. A separate local
+named-layout targets check byte parity for both JS-only and JS/map outputs.
+The JS-only smoke checks that exactly two JS outputs are declared; a local
+profile observed one worker ID for its two actions. This is not a throughput
+benchmark. A separate local
 103-source, 103-map replay used released `@swc/core@1.15.47`, this draft
 ruleset, and Bazel PR #32909 at `adea137fafd`. With two jobs, the median
 warm whole-Bazel elapsed time was 1.131 s for the worker versus 2.555 s for

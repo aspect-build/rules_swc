@@ -101,7 +101,7 @@ use `jsc.baseUrl`/`jsc.paths`; when it does, the generated config must anchor
         default = True,
     ),
     "experimental_worker_tool": attr.label(
-        doc = "Opt in to the clone-private released SWC addon for package-local .ts/.tsx JS/map pairs.",
+        doc = "Opt in to the clone-private released SWC addon for package-local .ts/.tsx JS or JS/map outputs.",
         cfg = "exec",
         providers = [SwcWorkerToolInfo],
     ),
@@ -411,7 +411,7 @@ def _swc_impl(ctx):
             ctx.attr.output_dir or
             (ctx.attr.out_dir and not _addon_request_path_ok(ctx.attr.out_dir, 1024)) or
             ctx.attr.root_dir or
-            ctx.attr.source_maps != "true" or
+            ctx.attr.source_maps not in ["false", "true"] or
             ctx.attr.default_ext != ".js" or
             ctx.attr.plugins or
             ctx.attr.args or
@@ -419,7 +419,7 @@ def _swc_impl(ctx):
             ctx.outputs.dts_outs or
             ctx.attr.source_root
         ):
-            fail("experimental_worker_tool requires per-file JS/map outputs, a safe out_dir, source_maps=true, default_ext=.js, and no root_dir, source_root, plugins, args or declarations")
+            fail("experimental_worker_tool requires per-file JS or JS/map outputs, a safe out_dir, source_maps=false or true, default_ext=.js, and no root_dir, source_root, plugins, args or declarations")
         if not ctx.files.srcs or not addon_cohort.startswith("//"):
             fail("experimental_worker_tool requires sources and a main-repository target")
         config = ctx.file.swcrc
@@ -601,35 +601,37 @@ def _swc_impl(ctx):
                 outputs.append(dts_out)
 
             if addon_tool:
-                source_file_name = _calculate_source_file(ctx, src_path, source_file_dirname_cache)
+                with_maps = ctx.attr.source_maps == "true"
 
                 # The CLI's overlapping-directory spelling is not a canonical map name.
                 if ctx.attr.out_dir and len(src_path.split("/")) > 1 and ctx.attr.out_dir.split("/")[0] == src_path.split("/")[0]:
                     fail("experimental_worker_tool cannot use an out_dir overlapping the source directory: %s" % src.path)
                 output_prefix = ctx.attr.out_dir + "/" if ctx.attr.out_dir else ""
-                expected_source = (
-                    "../" * (len(src_path.split("/")) - 1 + len(ctx.attr.out_dir.split("/"))) + src_path if ctx.attr.out_dir else src_path.rsplit("/", 1)[-1]
-                )
                 if (
-                    len(outputs) != 2 or
+                    len(outputs) != (2 if with_maps else 1) or
                     not js_out.path.startswith("bazel-out/") or
                     not js_out.path.endswith("/bin/" + prefix + output_prefix + src_path.rsplit(".", 1)[0] + ".js") or
-                    not _addon_request_path_ok(js_out.path, 2037) or
-                    len(source_file_name) > 2048 - len("--source-file-name=") or
-                    source_file_name != expected_source
+                    not _addon_request_path_ok(js_out.path, 2037)
                 ):
-                    fail("experimental_worker_tool cannot represent the JS/map request for %s" % src.path)
+                    fail("experimental_worker_tool cannot represent the JS output for %s" % src.path)
                 output_key = js_out.path.lower()
                 if output_key in addon_output_names:
                     fail("experimental_worker_tool output conflicts with %s on case-insensitive filesystems: %s" % (addon_output_names[output_key], src.path))
                 addon_output_names[output_key] = src.path
                 request = ctx.actions.args()
-                request.add_all([
-                    "--src=" + src.path,
-                    "--out-file=" + js_out.path,
-                    "--source-maps=true",
-                    "--source-file-name=" + source_file_name,
-                ])
+                request.add("--src=" + src.path)
+                if with_maps:
+                    source_file_name = _calculate_source_file(ctx, src_path, source_file_dirname_cache)
+                    expected_source = (
+                        "../" * (len(src_path.split("/")) - 1 + len(ctx.attr.out_dir.split("/"))) + src_path if ctx.attr.out_dir else src_path.rsplit("/", 1)[-1]
+                    )
+                    if len(source_file_name) > 2048 - len("--source-file-name=") or source_file_name != expected_source:
+                        fail("experimental_worker_tool cannot represent the JS/map request for %s" % src.path)
+                    request.add_all([
+                        "--out-file=" + js_out.path,
+                        "--source-maps=true",
+                        "--source-file-name=" + source_file_name,
+                    ])
                 request.set_param_file_format("multiline")
                 request.use_param_file("@%s", use_always = True)
                 ctx.actions.run(
@@ -656,8 +658,7 @@ def _swc_impl(ctx):
                         "requires-worker-protocol": "proto",
                         "no-remote": "1",
                         "requires-darwin-clone-executable": addon_tool.node.path,
-                        "supports-darwin-clone-private-swc-addon-pair": "1",
-                    } | ({"worker-key-mnemonic": "SWCWorkerCompileSmall"} if len(ctx.files.srcs) < 32 else {}),
+                    } | ({"supports-darwin-clone-private-swc-addon-pair": "1"} if with_maps else {}) | ({"worker-key-mnemonic": "SWCWorkerCompileSmall"} if len(ctx.files.srcs) < 32 else {}),
                 )
                 output_sources.extend(outputs)
                 continue
