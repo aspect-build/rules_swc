@@ -1,0 +1,29 @@
+load("@aspect_rules_swc//swc:defs.bzl", "swc")
+
+_macos = select({
+    "@platforms//os:macos": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+_sources = glob(["src/*.ts"])
+
+swc(
+    name = "cli",
+    srcs = _sources,
+    out_dir = "cli",
+    source_maps = False,
+    swcrc = "perf.swcrc",
+    tags = ["manual"],
+    target_compatible_with = _macos,
+)
+
+swc(
+    name = "worker",
+    srcs = _sources,
+    experimental_worker_tool = "//:addon_runtime",
+    out_dir = "worker",
+    source_maps = False,
+    swcrc = "perf.swcrc",
+    tags = ["manual"],
+    target_compatible_with = _macos,
+)

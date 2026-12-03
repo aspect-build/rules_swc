@@ -19,6 +19,7 @@ swc_worker_tool(
     swc_core = ":node_modules/@swc/core",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    visibility = ["//perf:__pkg__"],
 )
 
 swc(
