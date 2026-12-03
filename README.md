@@ -87,12 +87,14 @@ trees, and automatic import resolution are not supported. It is not a way to
 make unrelated Node actions safe by adding a marker.
 
 The manual smoke workspace pins released `@swc/core@1.11.16`; its two-source
-named-layout target also exercises same-target worker reuse. In a separate
-local 103-source, 103-map paired replay with released `@swc/core@1.15.47`,
-the bounded-default worker median was 1.031 s versus
-1.286 s for the symlink-sandboxed CLI, with byte-identical outputs. This is
-a warm whole-Bazel win for SWC only, not a demonstrated cold-start win or a
-speedup for TypeScript checking, esbuild, OXC, or generic sandbox reuse.
+named-layout target also exercises same-target worker reuse. A separate local
+103-source, 103-map replay used released `@swc/core@1.15.47`, this draft
+ruleset, and Bazel PR #32909 at `adea137fafd`. With two jobs, the median
+warm whole-Bazel elapsed time was 1.131 s for the worker versus 2.555 s for
+the symlink-sandboxed CLI, with byte-identical JS/map outputs across three
+alternating, equal-work rounds. This opt-in is not yet in a released ruleset;
+the replay does not establish a cold-start win or a speedup for TypeScript
+checking, esbuild, OXC, or generic sandbox reuse.
 
 ### In a macro
 
