@@ -93,8 +93,10 @@ ruleset, and Bazel PR #32909 at `adea137fafd`. With two jobs, the median
 warm whole-Bazel elapsed time was 1.131 s for the worker versus 2.555 s for
 the symlink-sandboxed CLI, with byte-identical JS/map outputs across three
 alternating, equal-work rounds. This opt-in is not yet in a released ruleset;
-the replay does not establish a cold-start win or a speedup for TypeScript
-checking, esbuild, OXC, or generic sandbox reuse.
+two fresh-output-base cold pairs took 16.103/13.960 s for the CLI and
+14.063/14.239 s for the worker in opposite orders, with no reliable cold
+winner. Neither replay establishes a speedup for TypeScript checking,
+esbuild, OXC, or generic sandbox reuse.
 
 ### In a macro
 
