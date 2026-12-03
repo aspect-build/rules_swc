@@ -36,8 +36,8 @@ jobs:
                 - { path: "e2e/smoke_rjs3", slug: "e2e-smoke_rjs3" }
                 - { path: "e2e/path_mapping", slug: "e2e-path_mapping" }
                 bazel:
-                - { id: "bazel-7", version: "7.x", flags: "--bazel-flag=--test_tag_filters=-skip-on-bazel7 --bazel-flag=--build_tag_filters=-skip-on-bazel7" }
-                - { id: "bazel-7-no-bzlmod", version: "7.x", flags: "--bazel-flag=--noenable_bzlmod --bazel-flag=--test_tag_filters=-skip-on-bazel7 --bazel-flag=--build_tag_filters=-skip-on-bazel7" }
+                - { id: "bazel-7", version: "7.7.2", flags: "--bazel-flag=--test_tag_filters=-skip-on-bazel7 --bazel-flag=--build_tag_filters=-skip-on-bazel7" }
+                - { id: "bazel-7-no-bzlmod", version: "7.7.2", flags: "--bazel-flag=--noenable_bzlmod --bazel-flag=--test_tag_filters=-skip-on-bazel7 --bazel-flag=--build_tag_filters=-skip-on-bazel7" }
                 - { id: "bazel-8", version: "8.x", flags: "--bazel-flag=--test_tag_filters=-skip-on-bazel8 --bazel-flag=--build_tag_filters=-skip-on-bazel8" }
                 - { id: "bazel-9", version: "9.x", flags: "--bazel-flag=--test_tag_filters=-skip-on-bazel9 --bazel-flag=--build_tag_filters=-skip-on-bazel9" }
                 exclude:

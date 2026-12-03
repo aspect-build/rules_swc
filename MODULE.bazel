@@ -24,7 +24,10 @@ register_toolchains("@swc_toolchains//:all")
 ####### Dev dependencies ########
 
 # The root module needs a Bazel-9-compatible Node version; consumers select their own.
-single_version_override(module_name = "rules_nodejs", version = "6.7.4")
+single_version_override(
+    module_name = "rules_nodejs",
+    version = "6.7.4",
+)
 
 # Dev
 bazel_dep(name = "rules_shell", version = "0.6.1", dev_dependency = True)

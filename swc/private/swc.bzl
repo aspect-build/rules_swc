@@ -602,13 +602,13 @@ def _swc_impl(ctx):
 
             if addon_tool:
                 source_file_name = _calculate_source_file(ctx, src_path, source_file_dirname_cache)
+
                 # The CLI's overlapping-directory spelling is not a canonical map name.
                 if ctx.attr.out_dir and len(src_path.split("/")) > 1 and ctx.attr.out_dir.split("/")[0] == src_path.split("/")[0]:
                     fail("experimental_worker_tool cannot use an out_dir overlapping the source directory: %s" % src.path)
                 output_prefix = ctx.attr.out_dir + "/" if ctx.attr.out_dir else ""
                 expected_source = (
-                    "../" * (len(src_path.split("/")) - 1 + len(ctx.attr.out_dir.split("/"))) + src_path
-                    if ctx.attr.out_dir else src_path.rsplit("/", 1)[-1]
+                    "../" * (len(src_path.split("/")) - 1 + len(ctx.attr.out_dir.split("/"))) + src_path if ctx.attr.out_dir else src_path.rsplit("/", 1)[-1]
                 )
                 if (
                     len(outputs) != 2 or
@@ -638,9 +638,14 @@ def _swc_impl(ctx):
                     inputs = [src, ctx.file.swcrc, addon_header],
                     outputs = outputs,
                     arguments = [
-                        "--preserve-symlinks-main", addon_tool.script.path,
-                        "--imports", "--cohort=" + addon_cohort, "--manifest=" + addon_header.path,
-                        "--inline-output", "--private-input-root=../../inputs", request,
+                        "--preserve-symlinks-main",
+                        addon_tool.script.path,
+                        "--imports",
+                        "--cohort=" + addon_cohort,
+                        "--manifest=" + addon_header.path,
+                        "--inline-output",
+                        "--private-input-root=../../inputs",
+                        request,
                     ],
                     env = {"BAZEL_BINDIR": "."},
                     mnemonic = "SWCWorkerCompile",

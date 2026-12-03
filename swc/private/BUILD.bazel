@@ -6,7 +6,10 @@ bzl_library(
     name = "swc_worker_tool",
     srcs = ["swc_worker_tool.bzl"],
     visibility = ["//swc:__subpackages__"],
-    deps = ["@aspect_rules_js//js:providers", "@aspect_rules_js//npm:providers"],
+    deps = [
+        "@aspect_rules_js//js:providers",
+        "@aspect_rules_js//npm:providers",
+    ],
 )
 
 bzl_library(

@@ -22,21 +22,27 @@ swc_worker_tool(
 
 swc(
     name = "addon_named",
-    srcs = ["foo.ts", "second.ts"],
-    swcrc = "addon.swcrc",
-    source_maps = "true",
-    out_dir = "addon_named",
+    srcs = [
+        "foo.ts",
+        "second.ts",
+    ],
     experimental_worker_tool = ":addon_runtime",
+    out_dir = "addon_named",
+    source_maps = "true",
+    swcrc = "addon.swcrc",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
 )
 
 swc(
     name = "addon_named_cli",
-    srcs = ["foo.ts", "second.ts"],
-    swcrc = "addon.swcrc",
-    source_maps = "true",
+    srcs = [
+        "foo.ts",
+        "second.ts",
+    ],
     out_dir = "addon_named_cli",
+    source_maps = "true",
+    swcrc = "addon.swcrc",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
 )
@@ -51,17 +57,17 @@ addon_map_parity(
 
 build_test(
     name = "addon_named_parity_test",
-    targets = [":addon_named_parity"],
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    targets = [":addon_named_parity"],
 )
 
 swc(
     name = "addon_default",
     srcs = ["stock_sources/default_worker.ts"],
-    swcrc = "addon.swcrc",
-    source_maps = "true",
     experimental_worker_tool = ":addon_runtime",
+    source_maps = "true",
+    swcrc = "addon.swcrc",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
 )
@@ -69,46 +75,49 @@ swc(
 swc(
     name = "addon_default_cli",
     srcs = ["stock_sources/default_worker.ts"],
-    swcrc = "addon.swcrc",
-    source_maps = "true",
     out_dir = "addon_default_cli",
+    source_maps = "true",
+    swcrc = "addon.swcrc",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
 )
 
 addon_default_parity(
     name = "addon_default_parity",
-    worker_js = "stock_sources/default_worker.js",
     reference_js = "addon_default_cli/stock_sources/default_worker.js",
-    worker_map = "stock_sources/default_worker.js.map",
     reference_map = "addon_default_cli/stock_sources/default_worker.js.map",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    worker_js = "stock_sources/default_worker.js",
+    worker_map = "stock_sources/default_worker.js.map",
 )
 
 build_test(
     name = "addon_default_parity_test",
-    targets = [":addon_default_parity"],
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    targets = [":addon_default_parity"],
 )
 
 swc(
     name = "addon_case_collision",
-    srcs = ["WIDGET.ts", "widget.tsx"],
-    swcrc = "addon_tsx.swcrc",
-    source_maps = "true",
-    out_dir = "addon_case_collision",
+    srcs = [
+        "WIDGET.ts",
+        "widget.tsx",
+    ],
     experimental_worker_tool = ":addon_runtime",
+    out_dir = "addon_case_collision",
+    source_maps = "true",
+    swcrc = "addon_tsx.swcrc",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
 )
 
 addon_collision_test(
     name = "addon_case_collision_test",
-    target_under_test = ":addon_case_collision",
     tags = ["manual"],
     target_compatible_with = _worker_macos,
+    target_under_test = ":addon_case_collision",
 )
 
 swc(
