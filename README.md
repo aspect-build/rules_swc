@@ -54,6 +54,57 @@ tools such as bundlers, which are in their own Bazel rules.
 
 See the example in /examples/simple.
 
+### Experimental macOS addon worker
+
+On a Bazel build with clone-private worker support, `swc` can opt into a
+worker backed by a released `@swc/core` npm package. A shared
+`swc_worker_tool` target stages a declared, physical Node/SWC tool closure and
+returns each JS file inline, with its adjacent source map when requested.
+No mount, daemon, or host configuration is required. Existing `swc` targets
+are unchanged.
+
+```starlark
+load("@aspect_rules_swc//swc:defs.bzl", "swc")
+load("@aspect_rules_swc//swc:worker.bzl", "swc_worker_tool")
+
+swc_worker_tool(name = "swc_runtime", swc_core = ":node_modules/@swc/core")
+swc(
+    name = "compile",
+    srcs = ["src/file.ts"],
+    swcrc = ":config.swcrc",
+    source_maps = "true",
+    root_dir = "src",
+    out_dir = "dist",
+    experimental_worker_tool = ":swc_runtime",
+)
+```
+
+Enable Bazel's `--experimental_darwin_sandbox_clone_private_workers` flag and
+use the worker strategy for `SWCWorkerCompile`. The tool target can be shared
+across opted-in targets, but worker processes are target-specific. This mode
+currently accepts package-local `.ts`/`.tsx` source files, per-file JS/map
+or JS-only outputs (the default), a regular `.swcrc`, and optional safe
+`out_dir` and `root_dir` (including `root_dir = "."`). Rooted sources must
+reside under that directory. Request flags are declared outside the JS output
+tree. Unsupported configurations fail closed; plugins, declaration
+emission, arbitrary output trees, and automatic import resolution are not
+supported. A marker does not make unrelated Node actions safe.
+
+The manual smoke workspace pins released `@swc/core@1.11.16`; its two-source
+named-layout targets check byte parity for both JS-only and JS/map outputs.
+The JS-only smoke checks that exactly two JS outputs are declared; a local
+profile observed one worker ID for its two actions. This is not a throughput
+benchmark. A separate local
+103-source, 103-map replay used released `@swc/core@1.15.47`, this draft
+ruleset, and Bazel PR #32909 at `adea137fafd`. With two jobs, the median
+warm whole-Bazel elapsed time was 1.131 s for the worker versus 2.555 s for
+the symlink-sandboxed CLI, with byte-identical JS/map outputs across three
+alternating, equal-work rounds. This opt-in is not yet in a released ruleset;
+two fresh-output-base cold pairs took 16.103/13.960 s for the CLI and
+14.063/14.239 s for the worker in opposite orders, with no reliable cold
+winner. Neither replay establishes a speedup for TypeScript checking,
+esbuild, OXC, or generic sandbox reuse.
+
 ### In a macro
 
 Often the repetition of hand-writing BUILD files needs to be overcome with a Bazel macro.

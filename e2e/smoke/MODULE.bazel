@@ -5,6 +5,7 @@ local_path_override(
 )
 
 bazel_dep(name = "bazel_skylib", version = "1.5.0", dev_dependency = True)
+bazel_dep(name = "platforms", version = "0.0.7", dev_dependency = True)
 
 bazel_dep(name = "aspect_rules_js", version = "2.0.0")
 
@@ -25,4 +26,4 @@ swc.toolchain(
 )
 
 # For bazel 9 compat
-bazel_dep(name = "rules_nodejs", version = "6.5.0", dev_dependency = True)  # TODO: repo_name=None
+bazel_dep(name = "rules_nodejs", version = "6.7.4", dev_dependency = True)  # TODO: repo_name=None

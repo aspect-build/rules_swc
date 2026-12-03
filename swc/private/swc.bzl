@@ -6,6 +6,7 @@ load("@aspect_bazel_lib//lib:platform_utils.bzl", "platform_utils")
 load("@aspect_rules_js//js:libs.bzl", "js_lib_helpers")
 load("@aspect_rules_js//js:providers.bzl", "js_info")
 load("//swc:providers.bzl", "SwcPluginConfigInfo")
+load(":swc_worker_tool.bzl", "SwcWorkerToolInfo")
 
 _attrs = {
     "srcs": attr.label_list(
@@ -98,6 +99,11 @@ Set to False to transpile srcs in place. This is always safe when the config doe
 use `jsc.baseUrl`/`jsc.paths`; when it does, the generated config must anchor
 `jsc.baseUrl` back at the source tree, e.g. `"../../../../../<package path>"`.""",
         default = True,
+    ),
+    "experimental_worker_tool": attr.label(
+        doc = "Opt in to the clone-private released SWC addon for package-local .ts/.tsx JS or JS/map outputs.",
+        cfg = "exec",
+        providers = [SwcWorkerToolInfo],
     ),
 }
 
@@ -380,8 +386,56 @@ def _swc_action(ctx, swc_binary, execution_requirements, **kwargs):
         **kwargs
     )
 
+def _addon_request_path_ok(path, max_length):
+    return (
+        path and
+        len(path) <= max_length and
+        not path.startswith("-") and
+        "@" not in path and
+        ".." not in path and
+        "\\" not in path and
+        "\n" not in path and
+        "\r" not in path and
+        all([part not in ["", ".", ".."] for part in path.split("/")])
+    )
+
 def _swc_impl(ctx):
     swc_toolchain = ctx.toolchains["@aspect_rules_swc//swc:toolchain_type"]
+    addon_tool = None
+    addon_header = None
+    addon_cohort = str(ctx.label)
+    if addon_cohort.startswith("@@//"):
+        addon_cohort = addon_cohort[2:]
+    addon_root_dir = ctx.attr.root_dir if ctx.attr.root_dir not in ["", "."] else ""
+    if ctx.attr.experimental_worker_tool:
+        if (
+            ctx.attr.output_dir or
+            (ctx.attr.out_dir and not _addon_request_path_ok(ctx.attr.out_dir, 1024)) or
+            (addon_root_dir and not _addon_request_path_ok(addon_root_dir, 1024)) or
+            ctx.attr.source_maps not in ["false", "true"] or
+            ctx.attr.default_ext != ".js" or
+            ctx.attr.plugins or
+            ctx.attr.args or
+            ctx.attr.emit_isolated_dts or
+            ctx.outputs.dts_outs or
+            ctx.attr.source_root
+        ):
+            fail("experimental_worker_tool requires per-file JS or JS/map outputs, safe out_dir/root_dir, source_maps=false or true, default_ext=.js, and no source_root, plugins, args or declarations")
+        if not ctx.files.srcs or not addon_cohort.startswith("//"):
+            fail("experimental_worker_tool requires sources and a main-repository target")
+        config = ctx.file.swcrc
+        if not config or config.is_directory or not _addon_request_path_ok(config.path, 2039):
+            fail("experimental_worker_tool requires a regular swcrc with a safe request path")
+        addon_tool = ctx.attr.experimental_worker_tool[SwcWorkerToolInfo]
+        if not _addon_request_path_ok(addon_tool.tree.path, 2039):
+            fail("experimental_worker_tool requires a safe staged npm tree path")
+        addon_header = ctx.actions.declare_file(ctx.label.name + ".worker.json")
+        ctx.actions.write(addon_header, json.encode({
+            "config": config.path,
+            "cohort": addon_cohort,
+            "npm_tree": addon_tool.tree.path,
+            "root_dir": addon_root_dir,
+        }))
 
     inputs = swc_toolchain.swcinfo.tool_files[:]
 
@@ -484,6 +538,7 @@ def _swc_impl(ctx):
         copy_srcs_to_bin = ctx.attr.copy_srcs_to_bin and ctx.attr.swcrc and not ctx.file.swcrc.is_source
 
         source_file_dirname_cache = {}
+        addon_output_names = {}
 
         # swc's default config parses .mts/.cts as plain ES since its first (ES)
         # entry only excludes .ts/.tsx, see
@@ -495,6 +550,23 @@ def _swc_impl(ctx):
 
         for src in ctx.files.srcs:
             src_path = _relative_to_package(src, ctx, dir_cache)
+
+            if addon_tool:
+                prefix = ctx.label.package + "/" if ctx.label.package else ""
+                root_prefix = addon_root_dir + "/" if addon_root_dir else ""
+                if (
+                    not src.is_source or
+                    src.is_directory or
+                    src.owner.package != ctx.label.package or
+                    src.owner.workspace_name != ctx.label.workspace_name or
+                    not src.path.startswith(prefix) or
+                    not src_path.endswith((".ts", ".tsx")) or
+                    (root_prefix and not src_path.startswith(root_prefix)) or
+                    _is_typings_src(src_path) or
+                    not _addon_request_path_ok(src.path, 2039)
+                ):
+                    fail("experimental_worker_tool requires package-local source .ts/.tsx files: %s" % src.path)
+                src_path = src.path[len(prefix):]
 
             # This source file is a typings file and not transpiled
             if _is_typings_src(src_path):
@@ -531,6 +603,75 @@ def _swc_impl(ctx):
             if dts_out_path:
                 dts_out = ctx.actions.declare_file(dts_out_path)
                 outputs.append(dts_out)
+
+            if addon_tool:
+                with_maps = ctx.attr.source_maps == "true"
+                rooted_src = src_path[len(root_prefix):]
+
+                # The CLI's overlapping-directory spelling is not a canonical map name.
+                if ctx.attr.out_dir and (
+                    (len(src_path.split("/")) > 1 and ctx.attr.out_dir.split("/")[0] == src_path.split("/")[0]) or
+                    (len(rooted_src.split("/")) > 1 and ctx.attr.out_dir.split("/")[0] == rooted_src.split("/")[0])
+                ):
+                    fail("experimental_worker_tool cannot use an out_dir overlapping the source directory: %s" % src.path)
+                output_prefix = ctx.attr.out_dir + "/" if ctx.attr.out_dir else ""
+                request_dir = ctx.label.name + ".requests/"
+                if (output_prefix + rooted_src.rsplit(".", 1)[0] + ".js").startswith(request_dir):
+                    fail("experimental_worker_tool cannot place JS outputs inside generated request flags")
+                if (
+                    len(outputs) != (2 if with_maps else 1) or
+                    not js_out.path.startswith("bazel-out/") or
+                    not js_out.path.endswith("/bin/" + prefix + output_prefix + rooted_src.rsplit(".", 1)[0] + ".js") or
+                    not _addon_request_path_ok(js_out.path, 2037)
+                ):
+                    fail("experimental_worker_tool cannot represent the JS output for %s" % src.path)
+                output_key = js_out.path.lower()
+                if output_key in addon_output_names:
+                    fail("experimental_worker_tool output conflicts with %s on case-insensitive filesystems: %s" % (addon_output_names[output_key], src.path))
+                addon_output_names[output_key] = src.path
+                request_args = ["--src=" + src.path]
+                if with_maps:
+                    source_file_name = _calculate_source_file(ctx, src_path, source_file_dirname_cache)
+                    root_depth = len(addon_root_dir.split("/")) if addon_root_dir else 0
+                    out_depth = len(ctx.attr.out_dir.split("/")) if ctx.attr.out_dir else 0
+                    expected_source = "../" * (len(src_path.split("/")) - 1 - root_depth + out_depth) + src_path if out_depth or root_depth else src_path.rsplit("/", 1)[-1]
+                    if len(source_file_name) > 2048 - len("--source-file-name=") or source_file_name != expected_source:
+                        fail("experimental_worker_tool cannot represent the JS/map request for %s" % src.path)
+                    request_args.extend([
+                        "--out-file=" + js_out.path,
+                        "--source-maps=true",
+                        "--source-file-name=" + source_file_name,
+                    ])
+                request = ctx.actions.declare_file(request_dir + src_path + ".flags")
+                ctx.actions.write(request, "\n".join(request_args) + "\n")
+                ctx.actions.run(
+                    executable = addon_tool.node,
+                    tools = [addon_tool.node, addon_tool.script, addon_tool.tree],
+                    inputs = [src, ctx.file.swcrc, addon_header, request],
+                    outputs = outputs,
+                    arguments = [
+                        "--preserve-symlinks-main",
+                        addon_tool.script.path,
+                        "--imports",
+                        "--cohort=" + addon_cohort,
+                        "--manifest=" + addon_header.path,
+                        "--inline-output",
+                        "--private-input-root=../../inputs",
+                        "@" + request.path,
+                    ],
+                    env = {"BAZEL_BINDIR": "."},
+                    mnemonic = "SWCWorkerCompile",
+                    progress_message = "Compiling %{label} [swc %{input}]",
+                    execution_requirements = {
+                        "supports-workers": "1",
+                        "supports-darwin-clone-private-worker-bootstrap": "1",
+                        "requires-worker-protocol": "proto",
+                        "no-remote": "1",
+                        "requires-darwin-clone-executable": addon_tool.node.path,
+                    } | ({"supports-darwin-clone-private-swc-addon-pair": "1"} if with_maps else {}) | ({"worker-key-mnemonic": "SWCWorkerCompileSmall"} if len(ctx.files.srcs) < 32 else {}),
+                )
+                output_sources.extend(outputs)
+                continue
 
             src_input = copy_file_to_bin_action(ctx, src) if copy_srcs_to_bin else src
 
