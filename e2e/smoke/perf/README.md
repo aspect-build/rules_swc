@@ -35,16 +35,16 @@ incomplete attempts separate from any four-pair result.
 
 On 2026-12-03, a fresh replay with the explicit symlink CLI baseline completed
 four balanced warm pairs using the Bazel binary with SHA-256
-`50b96ad0bcaeee1a60a75c2c9ce01a426c314684b9d9c3d884793a3a61987af4`.
-The CLI rounds took 2.489, 2.472, 2.469, and 2.446 s; the worker rounds took
-1.205, 1.171, 1.185, and 1.145 s. Their medians were 2.4705 and 1.1780 s,
-respectively: a 52.32% reduction for the clone-private worker. All 103 JS
+`9a846e1c32a5652ae0f5c497b0a769456938854ef0020d557c5400bfd683e75f`.
+The CLI rounds took 2.520, 2.463, 2.473, and 2.469 s; the worker rounds took
+1.223, 1.176, 1.185, and 1.153 s. Their medians were 2.4710 and 1.1805 s,
+respectively: a 52.23% reduction for the clone-private worker. All 103 JS
 output bytes matched every round. Each warm run had zero loaded packages and
 configured targets, 103 compiler actions plus one Bazel-internal action, and
 the worker traces showed 103 requests across worker IDs #1 and #2. The saved
-logs/profiles are in `/private/tmp/swc-public-warm-pairs-20261203-d` on the
-measurement host, not in this source tree. The fixture is separately checked
-out and must be published before external reviewers can reproduce the result.
+logs/profiles are in `/private/tmp/swc-public-warm-pairs-20261203-final` on the
+measurement host, not in this source tree. External reviewers can run this
+published manual fixture with a clone-private Bazel binary.
 Review the profiles before making a timing claim. A shared output base is a
 different experimental design from
 the previously reported private-workspace replay's separate output bases;
