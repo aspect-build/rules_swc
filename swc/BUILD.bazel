@@ -55,6 +55,13 @@ bzl_library(
 )
 
 bzl_library(
+    name = "worker",
+    srcs = ["worker.bzl"],
+    visibility = ["//visibility:public"],
+    deps = ["//swc/private:swc_worker_tool"],
+)
+
+bzl_library(
     name = "providers",
     srcs = ["providers.bzl"],
     visibility = ["//visibility:public"],

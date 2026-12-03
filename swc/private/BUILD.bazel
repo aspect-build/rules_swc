@@ -1,5 +1,14 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 
+exports_files(["swc_worker.js"])
+
+bzl_library(
+    name = "swc_worker_tool",
+    srcs = ["swc_worker_tool.bzl"],
+    visibility = ["//swc:__subpackages__"],
+    deps = ["@aspect_rules_js//js:providers", "@aspect_rules_js//npm:providers"],
+)
+
 bzl_library(
     name = "swc_plugin",
     srcs = ["swc_plugin.bzl"],
@@ -12,6 +21,7 @@ bzl_library(
     srcs = ["swc.bzl"],
     visibility = ["//swc:__subpackages__"],
     deps = [
+        ":swc_worker_tool",
         "//swc:providers",
         "@aspect_bazel_lib//lib:copy_file",
         "@aspect_bazel_lib//lib:platform_utils",
