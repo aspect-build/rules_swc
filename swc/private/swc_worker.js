@@ -118,6 +118,23 @@ function compile(message) {
     throw new Error("expected one declared source and optional imports");
   }
   const src = message.args[0].slice(6);
+  const manifest = JSON.parse(fs.readFileSync(mapInputPath(pinnedManifest), "utf8"));
+  if (manifest.cohort !== cohort) throw new Error("invalid worker header");
+  const rootDir = manifest.root_dir === undefined ? "" : manifest.root_dir;
+  if (typeof rootDir !== "string" || rootDir.length > 1024 ||
+      (rootDir && (rootDir.startsWith("-") || rootDir.includes("..") ||
+        /[@\\\r\n\0]/.test(rootDir) || rootDir.split("/").some((part) => !part || part === ".")))) {
+    throw new Error("invalid worker root directory");
+  }
+  const label = /^\/\/([^:]*):([^:]+)$/.exec(cohort);
+  const pkg = label?.[1] ? label[1] + "/" : "";
+  const relative = src.slice(pkg.length);
+  const rootPrefix = rootDir ? rootDir + "/" : "";
+  if (!label || !src.startsWith(pkg) || !relative ||
+      (rootPrefix && !relative.startsWith(rootPrefix)) ||
+      relative.split("/").some((part) => !part || part === "." || part === "..")) {
+    throw new Error("source is outside the worker root directory");
+  }
   let outFile;
   let sourceFileName;
   let addonSourceFileName;
@@ -131,32 +148,25 @@ function compile(message) {
         path.normalize(outFile) !== outFile || outFile.split("/").some((part) => !part || part === ".." || part === ".")) {
       throw new Error("unsafe SWC addon map request path");
     }
-    const label = /^\/\/([^:]*):([^:]+)$/.exec(cohort);
-    const pkg = label?.[1] ? label[1] + "/" : "";
-    const relative = src.slice(pkg.length);
     const outputParts = outFile.split("/");
     const outputPrefix = outputParts.slice(0, 3).join("/") + "/" + pkg;
-    const outputName = relative.replace(/\.[^.]+$/, ".js");
+    const outputName = relative.slice(rootPrefix.length).replace(/\.[^.]+$/, ".js");
     const outputRelative = outFile.slice(outputPrefix.length);
     const outputSuffix = "/" + outputName;
     const outputDir = outputRelative === outputName ? "" :
       outputRelative.endsWith(outputSuffix) ? outputRelative.slice(0, -outputSuffix.length) : null;
-    if (!label || !src.startsWith(pkg) || !relative ||
-        relative.split("/").some((part) => !part || part === "." || part === "..") ||
-        outputParts[2] !== "bin" || !outFile.startsWith(outputPrefix) ||
+    if (outputParts[2] !== "bin" || !outFile.startsWith(outputPrefix) ||
         outputDir === null || (outputDir && outputDir.split("/").some((part) => !part || part === "." || part === "..")) ||
         unsafe(sourceFileName) || sourceFileName.length > 2048 - "--source-file-name=".length ||
-        sourceFileName !== (outputDir ?
-          "../".repeat(relative.split("/").length - 1 + outputDir.split("/").length) + relative :
-          path.basename(relative))) {
+        sourceFileName !== (outputDir || rootDir ?
+          "../".repeat(relative.split("/").length - 1 - (rootDir ? rootDir.split("/").length : 0) +
+            (outputDir ? outputDir.split("/").length : 0)) + relative : path.basename(relative))) {
       throw new Error("invalid SWC source file name");
     }
     // Match the released swcx map spelling, including its one-level .././ quirk.
-    addonSourceFileName = sourceFileName === "../" + relative ?
+    addonSourceFileName = !rootDir && sourceFileName === "../" + relative ?
       "../.././" + relative : sourceFileName;
   }
-  const manifest = JSON.parse(fs.readFileSync(mapInputPath(pinnedManifest), "utf8"));
-  if (manifest.cohort !== cohort) throw new Error("invalid worker header");
   const tree = manifest.npm_tree;
   if (typeof tree !== "string" || !tree.startsWith("bazel-out/") ||
       path.normalize(tree) !== tree || tree.split("/").some((part) => part === "." || part === "..")) {
@@ -177,7 +187,7 @@ function compile(message) {
   const config = JSON.parse(fs.readFileSync(mapInputPath(manifest.config), "utf8"));
   if (!config || typeof config !== "object" || Array.isArray(config) ||
       Object.keys(config).some((key) => !["jsc", "module", "minify", "isModule", "comments", "sourceMaps"].includes(key)) ||
-      ("sourceMaps" in config && config.sourceMaps !== mapMode) ||
+      ("sourceMaps" in config && typeof config.sourceMaps !== "boolean") ||
       config.jsc?.experimental) {
     throw new Error("unsupported SWC addon config");
   }

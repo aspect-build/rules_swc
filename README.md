@@ -57,8 +57,8 @@ See the example in /examples/simple.
 ### Experimental macOS addon worker
 
 On a Bazel build with clone-private worker support, `swc` can opt into a
-worker backed by a released `@swc/core` npm package. It stages a declared,
-physical Node/SWC tool closure once per shared `swc_worker_tool` target and
+worker backed by a released `@swc/core` npm package. A shared
+`swc_worker_tool` target stages a declared, physical Node/SWC tool closure and
 returns each JS file inline, with its adjacent source map when requested.
 No mount, daemon, or host configuration is required. Existing `swc` targets
 are unchanged.
@@ -73,6 +73,7 @@ swc(
     srcs = ["src/file.ts"],
     swcrc = ":config.swcrc",
     source_maps = "true",
+    root_dir = "src",
     out_dir = "dist",
     experimental_worker_tool = ":swc_runtime",
 )
@@ -82,8 +83,10 @@ Enable Bazel's `--experimental_darwin_sandbox_clone_private_workers` flag and
 use the worker strategy for `SWCWorkerCompile`. The tool target can be shared
 across opted-in targets, but worker processes are target-specific. This mode
 currently accepts package-local `.ts`/`.tsx` source files, per-file JS/map
-or JS-only outputs (the default), a regular `.swcrc`, and an optional safe
-`out_dir`. Unsupported configurations fail closed; plugins, declaration
+or JS-only outputs (the default), a regular `.swcrc`, and optional safe
+`out_dir` and `root_dir` (including `root_dir = "."`). Rooted sources must
+reside under that directory. Request flags are declared outside the JS output
+tree. Unsupported configurations fail closed; plugins, declaration
 emission, arbitrary output trees, and automatic import resolution are not
 supported. A marker does not make unrelated Node actions safe.
 
