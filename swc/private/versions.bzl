@@ -2,6 +2,20 @@
 
 # Versions should be descending order so TOOL_VERSIONS[0] is the latest version.
 TOOL_VERSIONS = {
+    "v1.16.30": {
+        "darwin-arm64": "sha384-vx6FWYOYvag79bZgo0Yd0hGj4kB4oaPRCPY1JaZnVUNDzNUFl51nQkCQDdqUk5Tv",
+        "darwin-x64": "sha384-2Ncm2JukSNWGF3KC8Oga8KJpX0HxLIDW/qNmJYe0FunhasqxHMOcz/q0lOfI2xmD",
+        "linux-arm-gnueabihf": "sha384-g0fNdakN83fCQ9JyDtpTvTef7Iwj95Nx1O+BtQgc/Tv6jH4Hf6ab4oM+Cbin+oGv",
+        "linux-arm64-gnu": "sha384-iX9OlWYZM+j8u4V0ytPkAX9lL7MGyEMH2XmzJN92frRtxG1HtbfR9DYssKJvM4BZ",
+        "linux-arm64-musl": "sha384-AekPaeAzJZ8eg/xo6YFp+v5XorGOCqNXS9cmcR+05P+ff6NAU0GbiJ5MhgiMl5fO",
+        "linux-ppc64-gnu": "sha384-h8GPV9kCwVrOAOFCSf5s3NdVcHuZM5O7FEL2B2vhQkj57v3wCRuwQqVNwkLhw7m2",
+        "linux-s390x-gnu": "sha384-WC/bFgQoA1u5RNLe/TfwYJJe8ZmWowY5rV/aJm2SZYUmghzdrJ+t5r3KOn1tdKQ4",
+        "linux-x64-gnu": "sha384-MIwo37pnI+CkXekHUmaP2S5D1lWmrieKXqXzcIwAF5bLWA6eAPvC4uHqS1i2b8cJ",
+        "linux-x64-musl": "sha384-4XlndsQATR3K9kJrRSs4v1TO8BsX7r0EluSmGiXGmb+ijWntxR/7hMNlvaZCeqkU",
+        "win32-arm64-msvc": "sha384-VLu5kdzg9FEJOnuck54QCLY3Ia20oU4Sr3AbWFUwCOOzrx424iDSF6JwMFfzKGlh",
+        "win32-ia32-msvc": "sha384-8nKz1Nm6Wf7goeoWRiZNQHj6k6zMsFd1kXGudH47Bmhcw7M9JEeDfOORZDjuBuA+",
+        "win32-x64-msvc": "sha384-BJAygdDPIMV0kUoiSLkaQsW2+XphibveMMsfTCgEG5oczsuYZGURrrtXXu9DpaQ/",
+    },
     "v1.16.22": {
         "darwin-arm64": "sha384-BBUkmmfbWjYISt7i8e1u6jcp1PvtCegldkaFMRP9eGnEr6jF6YAdNMUA3u9mkjOC",
         "darwin-x64": "sha384-NZZIvGgwgKhBLxZKJnML9fl/fwgaV8aQ2ge1kMMb8TGDdbnb+EH/OAMx8OJmFhLd",
