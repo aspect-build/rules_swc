@@ -2,6 +2,34 @@
 
 # Versions should be descending order so TOOL_VERSIONS[0] is the latest version.
 TOOL_VERSIONS = {
+    "v1.16.31": {
+        "darwin-arm64": "sha384-CVLOMxhivCaQln+kPsJaScNr9RyTliGNl1GaIaemiTc+/jM3Kbpmf+LvbqyMF8hE",
+        "darwin-x64": "sha384-vupeG52ipk7ESbpCeSokgBYwwWZszOnb9I4/KdYl+gc6iUQCWXS83fAr3TbLgYEp",
+        "linux-arm-gnueabihf": "sha384-QPm6tdkXiOPqjMr446ZlEiVW86OTbuxIjISmf1IbWc/Ih6PYwYXeBiodFnxjjmHN",
+        "linux-arm64-gnu": "sha384-8u3S+XZUy6d/76f9ttpC4RVVArBAdNfIS0Y+eq4NJM4hmxoiFXBZjOYF4l0t8GwJ",
+        "linux-arm64-musl": "sha384-RAlSt0Mgef8cOvhnXugy5/at9ZCkkaRxtE6xPXZovYWsVc5BBLA13jtY2ivLXlvP",
+        "linux-ppc64-gnu": "sha384-KIf+YEXpJ8+wt3zOi3m/Wvvq52AzknRj3hatovLaKmu1ztdijYVE7gwKSsqN5QKE",
+        "linux-s390x-gnu": "sha384-04vMOV4/imGgg1FiqC/qdOM5KsGVyrrrxMU4VWRR8rk0ZilN/qxemiYaHolcBC/r",
+        "linux-x64-gnu": "sha384-JQfT9cUUyD86KRIYK395yGY/yfQmDwImbynPIgDzxdw1r5Ql1HfmRaOqyR/oLC3p",
+        "linux-x64-musl": "sha384-ft1UPMU+DNS92fT+a4AKAu76HZLmyelu2WgWzDr6PfasS39Q154Ub1XlzG6PBv+I",
+        "win32-arm64-msvc": "sha384-FavHCNzkrCO+YPKFpHDL7V2sax/jdF2zM1zMLOjI1yFOvxSC0BVgYO4HSrZ477G7",
+        "win32-ia32-msvc": "sha384-ZBjkXGqLQYdrmissej8roUq0Gkx2wCKrSxr3G7tTt8f6if/Lscio0g4vsbgOvqx4",
+        "win32-x64-msvc": "sha384-oMUZBwpJgSKU9q9SnExXGIVubrhEM8/d0d3grwrgSHXdEFCQaHGhTaOBcsEb2nBx",
+    },
+    "v1.16.30": {
+        "darwin-arm64": "sha384-vx6FWYOYvag79bZgo0Yd0hGj4kB4oaPRCPY1JaZnVUNDzNUFl51nQkCQDdqUk5Tv",
+        "darwin-x64": "sha384-2Ncm2JukSNWGF3KC8Oga8KJpX0HxLIDW/qNmJYe0FunhasqxHMOcz/q0lOfI2xmD",
+        "linux-arm-gnueabihf": "sha384-g0fNdakN83fCQ9JyDtpTvTef7Iwj95Nx1O+BtQgc/Tv6jH4Hf6ab4oM+Cbin+oGv",
+        "linux-arm64-gnu": "sha384-iX9OlWYZM+j8u4V0ytPkAX9lL7MGyEMH2XmzJN92frRtxG1HtbfR9DYssKJvM4BZ",
+        "linux-arm64-musl": "sha384-AekPaeAzJZ8eg/xo6YFp+v5XorGOCqNXS9cmcR+05P+ff6NAU0GbiJ5MhgiMl5fO",
+        "linux-ppc64-gnu": "sha384-h8GPV9kCwVrOAOFCSf5s3NdVcHuZM5O7FEL2B2vhQkj57v3wCRuwQqVNwkLhw7m2",
+        "linux-s390x-gnu": "sha384-WC/bFgQoA1u5RNLe/TfwYJJe8ZmWowY5rV/aJm2SZYUmghzdrJ+t5r3KOn1tdKQ4",
+        "linux-x64-gnu": "sha384-MIwo37pnI+CkXekHUmaP2S5D1lWmrieKXqXzcIwAF5bLWA6eAPvC4uHqS1i2b8cJ",
+        "linux-x64-musl": "sha384-4XlndsQATR3K9kJrRSs4v1TO8BsX7r0EluSmGiXGmb+ijWntxR/7hMNlvaZCeqkU",
+        "win32-arm64-msvc": "sha384-VLu5kdzg9FEJOnuck54QCLY3Ia20oU4Sr3AbWFUwCOOzrx424iDSF6JwMFfzKGlh",
+        "win32-ia32-msvc": "sha384-8nKz1Nm6Wf7goeoWRiZNQHj6k6zMsFd1kXGudH47Bmhcw7M9JEeDfOORZDjuBuA+",
+        "win32-x64-msvc": "sha384-BJAygdDPIMV0kUoiSLkaQsW2+XphibveMMsfTCgEG5oczsuYZGURrrtXXu9DpaQ/",
+    },
     "v1.16.22": {
         "darwin-arm64": "sha384-BBUkmmfbWjYISt7i8e1u6jcp1PvtCegldkaFMRP9eGnEr6jF6YAdNMUA3u9mkjOC",
         "darwin-x64": "sha384-NZZIvGgwgKhBLxZKJnML9fl/fwgaV8aQ2ge1kMMb8TGDdbnb+EH/OAMx8OJmFhLd",
